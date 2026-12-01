@@ -1,0 +1,112 @@
+{% extends "base.html" %} {% block title %}Board{% endblock %} {% block content
+%} {% set cls = {1: 'dirty', 2: 'cleaning', 3: 'inspection'} %}
+
+<section class="band">
+  <div class="wrap">
+    <h1>Room board</h1>
+    <p class="lede">
+      Every room that is not Ready, grouped by where it is in the turnover.
+    </p>
+
+    <form
+      class="reqform"
+      method="post"
+      action="{{ url_for('request_turnover') }}"
+    >
+      <input
+        name="room"
+        list="rooms"
+        placeholder="Type a unit / room, e.g. EMER / BY01"
+        autocomplete="off"
+        required
+      />
+      <datalist id="rooms">
+        {% for r in ready %}
+        <option value="{{ r.unit }} / {{ r.room_number }}"></option>
+        {% endfor %}
+      </datalist>
+      <button class="btn">Request turnover</button>
+    </form>
+
+    <div class="grid3">
+      {% for sid, title in [(1, 'Dirty'), (2, 'Cleaning'), (3, 'Inspection')] %}
+      <div class="card">
+        <h3>
+          {{ title }} <span class="count">{{ by_status[sid]|length }}</span>
+        </h3>
+        {% for j in by_status[sid] %}
+        <div class="tile">
+          <div class="top">
+            <div>
+              {{ j.unit }} / {{ j.room_number }}
+              <small
+                >{{ j.tech or 'waiting for a tech' }} · since {{
+                j.requested_at.strftime('%b %d %H:%M') }}</small
+              >
+            </div>
+            <span class="chip {{ cls[sid] }}">{{ title }}</span>
+          </div>
+
+          {% if sid == 3 %}
+          <form class="stack" method="post" action="{{ url_for('inspect') }}">
+            <input type="hidden" name="request_id" value="{{ j.request_id }}" />
+            <textarea
+              name="notes"
+              rows="2"
+              placeholder="Notes (required if failing)"
+            ></textarea>
+            <div class="row">
+              <button class="btn" name="result" value="pass">Pass</button>
+              <button class="btn ghost" name="result" value="fail">Fail</button>
+            </div>
+          </form>
+          {% endif %} {% if session.role == 'admin' %}
+          <form class="stack" method="post" action="{{ url_for('override') }}">
+            <input type="hidden" name="request_id" value="{{ j.request_id }}" />
+            <div class="row">
+              <select name="status_id">
+                <option value="1">Dirty</option>
+                <option value="2">Cleaning</option>
+                <option value="3">Inspection</option>
+                <option value="4">Ready</option>
+              </select>
+              <button class="btn ghost">Override</button>
+            </div>
+          </form>
+          {% endif %}
+        </div>
+        {% else %}
+        <div class="tile"><small>None</small></div>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="band alt">
+  <div class="wrap">
+    <h2>Units</h2>
+    <div class="card light" style="margin-top: 24px">
+      <table>
+        <tr>
+          <th>Unit</th>
+          <th class="num">Dirty</th>
+          <th class="num">Cleaning</th>
+          <th class="num">Inspection</th>
+          <th class="num">Ready</th>
+        </tr>
+        {% for u in units %}
+        <tr>
+          <td>{{ u.unit }}</td>
+          <td class="num">{{ u.dirty }}</td>
+          <td class="num">{{ u.cleaning }}</td>
+          <td class="num">{{ u.inspection }}</td>
+          <td class="num">{{ u.ready }}</td>
+        </tr>
+        {% endfor %}
+      </table>
+    </div>
+  </div>
+</section>
+{% endblock %}

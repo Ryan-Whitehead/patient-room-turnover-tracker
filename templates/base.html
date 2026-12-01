@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>{% block title %}Turnover{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@500&family=IBM+Plex+Mono:wght@400;500&display=swap"
+    />
+    <link
+      rel="stylesheet"
+      href="{{ url_for('static', filename='style.css') }}"
+    />
+  </head>
+  <body>
+    <header class="bar">
+      <b>Patient Turnover</b>
+      {% if session.emp_id %}
+      <nav>
+        <span class="who">{{ session.name }} · {{ session.role }}</span>
+        {% if session.role == 'tech' %}
+        <a href="{{ url_for('tech') }}">My jobs</a>
+        {% else %}
+        <a href="{{ url_for('board') }}">Board</a>
+        <a href="{{ url_for('report') }}">Report</a>
+        {% endif %}
+        <a href="{{ url_for('logout') }}">Log out</a>
+      </nav>
+      {% endif %}
+    </header>
+
+    {% with msgs = get_flashed_messages() %} {% if msgs %}
+    <div class="wrap">
+      {% for m in msgs %}
+      <div class="flash">{{ m }}</div>
+      {% endfor %}
+    </div>
+    {% endif %} {% endwith %} {% block content %}{% endblock %}
+  </body>
+</html>

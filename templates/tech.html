@@ -1,0 +1,61 @@
+{% extends "base.html" %} {% block title %}My jobs{% endblock %} {% block
+content %} {% set cls = {1: 'dirty', 2: 'cleaning', 3: 'inspection'} %}
+
+<section class="band">
+  <div class="wrap">
+    <h1>My jobs</h1>
+    <p class="lede">
+      Rooms you have claimed. Send each one to inspection when it is clean.
+    </p>
+
+    <div class="card" style="margin-top: 32px">
+      <h3>Active <span class="count">{{ mine|length }}</span></h3>
+      {% for j in mine %}
+      <div class="tile">
+        <div class="top">
+          <div>{{ j.unit }} / {{ j.room_number }}</div>
+          <span class="chip {{ cls[j.status_id] }}">{{ j.status }}</span>
+        </div>
+        {% if j.status_id == 2 %}
+        <form class="stack" method="post" action="{{ url_for('advance') }}">
+          <input type="hidden" name="request_id" value="{{ j.request_id }}" />
+          <button class="btn">Done cleaning, send to inspection</button>
+        </form>
+        {% else %}
+        <small>Waiting for inspection</small>
+        {% endif %}
+      </div>
+      {% else %}
+      <div class="tile"><small>No active jobs.</small></div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="band alt">
+  <div class="wrap">
+    <h2>Rooms waiting for a tech</h2>
+    <div class="card light" style="margin-top: 24px">
+      <h3>Available <span class="count">{{ avail|length }}</span></h3>
+      {% for j in avail %}
+      <div class="tile" style="background: #fff">
+        <div class="top">
+          <div>
+            {{ j.unit }} / {{ j.room_number }} {% if j.status_id == 2 %}<small
+              >re-clean after failed inspection</small
+            >{% endif %}
+          </div>
+          <span class="chip {{ cls[j.status_id] }}">{{ j.status }}</span>
+        </div>
+        <form class="stack" method="post" action="{{ url_for('claim') }}">
+          <input type="hidden" name="request_id" value="{{ j.request_id }}" />
+          <button class="btn">Claim this room</button>
+        </form>
+      </div>
+      {% else %}
+      <div class="tile"><small>Nothing waiting.</small></div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endblock %}

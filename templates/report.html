@@ -1,0 +1,49 @@
+{% extends "base.html" %} {% block title %}Report{% endblock %} {% block content
+%} {% set top = (rows|map(attribute='avg_minutes')|map('float')|list|max) if
+rows else 1 %}
+
+<section class="band">
+  <div class="wrap">
+    <h1>Turnaround report</h1>
+    <p class="lede">
+      Average minutes from Dirty to Ready, by unit, for completed turnovers
+      only.
+    </p>
+  </div>
+</section>
+
+<section class="band alt">
+  <div class="wrap">
+    <h2>By unit</h2>
+    <div class="card light" style="margin-top: 24px">
+      <table>
+        <tr>
+          <th>Unit</th>
+          <th class="num">Completed</th>
+          <th>Avg minutes</th>
+        </tr>
+        {% for r in rows %}
+        <tr>
+          <td>{{ r.unit }}</td>
+          <td class="num">{{ r.completed }}</td>
+          <td>
+            <div class="bar-cell">
+              <div class="meter">
+                <i
+                  style="width: {{ (r.avg_minutes|float / top * 100)|round(0) }}%"
+                ></i>
+              </div>
+              <span class="val">{{ r.avg_minutes }}</span>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="3">No completed turnovers yet.</td>
+        </tr>
+        {% endfor %}
+      </table>
+    </div>
+  </div>
+</section>
+{% endblock %}
