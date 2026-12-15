@@ -1,26 +1,23 @@
+import os
+from functools import wraps
+
+import psycopg2
+import psycopg2.extras
 from flask import Flask, render_template, request, redirect, url_for, session, flash
 from werkzeug.security import check_password_hash
-import mysql.connector
-from functools import wraps
-import os
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "dev-only-change-me")
 
 
 def get_conn():
-    return mysql.connector.connect(
-        host="localhost",
-        user="ronin",
-        password=os.environ["DB_PASSWORD"],
-        database="turnover_tracker",
-    )
+    return psycopg2.connect(os.environ["DATABASE_URL"])
 
 
 def query(sql, args=()):
     conn = get_conn()
     try:
-        cur = conn.cursor(dictionary=True)
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
         cur.execute(sql, args)
         return cur.fetchall()
     finally:
@@ -28,15 +25,16 @@ def query(sql, args=()):
 
 
 def call(proc, args):
+    """Run a database function; flash its error message if the DB refuses."""
     conn = get_conn()
     try:
         cur = conn.cursor()
-        cur.callproc(proc, args)
-        list(cur.stored_results())
+        cur.execute(f"SELECT {proc}({', '.join(['%s'] * len(args))})", args)
         conn.commit()
         return True
-    except mysql.connector.Error as e:
-        flash(e.msg)
+    except psycopg2.Error as e:
+        conn.rollback()
+        flash(e.diag.message_primary)
         return False
     finally:
         conn.close()
@@ -74,13 +72,7 @@ SELECT tr.request_id, u.name AS unit, rm.room_number,
 
 @app.route("/units")
 def units():
-    conn = get_conn()
-    try:
-        cur = conn.cursor(dictionary=True)
-        cur.execute("SELECT unit_id, name, floor FROM units ORDER BY unit_id")
-        rows = cur.fetchall()
-    finally:
-        conn.close()
+    rows = query("SELECT unit_id, name, floor FROM units ORDER BY unit_id")
     return "<br>".join(f"{r['unit_id']}. {r['name']} (floor {r['floor']})" for r in rows)
 
 
@@ -148,16 +140,18 @@ def request_turnover():
         flash("Turnover requested. Room is now Dirty.")
     return redirect(url_for("board"))
 
+
 @app.post("/inspect")
 @role_required("supervisor", "admin")
 def inspect():
-    passed = 1 if request.form["result"] == "pass" else 0
+    passed = request.form["result"] == "pass"
     notes = request.form.get("notes", "").strip() or None
     if call("record_inspection", (int(request.form["request_id"]),
                                   session["emp_id"], passed, notes)):
         flash("Inspection passed. Room is Ready." if passed
               else "Inspection failed. Room sent back to Cleaning.")
     return redirect(url_for("board"))
+
 
 @app.post("/override")
 @role_required("admin")
@@ -167,22 +161,25 @@ def override():
         flash("Override recorded in the audit log.")
     return redirect(url_for("board"))
 
+
 @app.route("/report")
 @role_required("supervisor", "admin")
 def report():
     rows = query("SELECT * FROM v_turnaround_by_unit ORDER BY avg_minutes DESC")
     return render_template("report.html", rows=rows)
 
+
 @app.route("/tech")
 @role_required("tech")
 def tech():
-    #unclaimed rooms
+    # unclaimed rooms
     avail = query(OPEN_REQUESTS + """ AND tr.assigned_to IS NULL
-                                      AND rm.current_status_id IN (1,2)
+                                      AND rm.current_status_id IN (1, 2)
                                       ORDER BY tr.requested_at""")
-    mine = query(OPEN_REQUESTS + """AND tr.assigned_to = %s
-                                    ORDER BY tr.requested_at""", (session["emp_id"],))
+    mine = query(OPEN_REQUESTS + """ AND tr.assigned_to = %s
+                                     ORDER BY tr.requested_at""", (session["emp_id"],))
     return render_template("tech.html", avail=avail, mine=mine)
+
 
 @app.post("/claim")
 @role_required("tech")
@@ -202,4 +199,3 @@ def advance():
 
 if __name__ == "__main__":
     app.run(debug=True)
-
